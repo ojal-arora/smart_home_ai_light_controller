@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Light</title>
+
+<style>
+    body {
+        margin: 0;
+        padding: 0;
+        background: #0f0f0f;
+        font-family: 'Segoe UI', sans-serif;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        color: white;
+    }
+
+    .card {
+        width: 90%;
+        max-width: 550px;
+        padding: 30px;
+        background: #1a1a1a;
+        border-radius: 20px;
+        box-shadow: 0 0 25px rgba(255,255,255,0.08);
+    }
+
+    h1 {
+        font-size: 32px;
+        margin-bottom: 5px;
+    }
+
+    .subtitle {
+        font-size: 14px;
+        opacity: 0.7;
+        margin-bottom: 25px;
+    }
+
+    .bulb-container {
+        background: #111;
+        border-radius: 20px;
+        padding: 25px 20px;
+        text-align: center;
+        margin-bottom: 25px;
+    }
+
+    .bulb {
+        width: 160px;
+        height: 160px;
+        border-radius: 50%;
+        background: #333;
+        margin: auto;
+        transition: 0.4s;
+        box-shadow: 0 0 0 rgba(255,255,0,0);
+    }
+
+    .bulb.on {
+        background: #ffe347;
+        box-shadow: 
+            0 0 30px rgba(255,255,100,0.7),
+            0 0 60px rgba(255,255,120,0.5);
+    }
+
+    .state {
+        margin-top: 15px;
+        font-size: 24px;
+        font-weight: bold;
+    }
+
+    .btn-row {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        margin-top: 20px;
+    }
+
+    button {
+        padding: 10px 22px;
+        border: none;
+        font-size: 15px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: 0.2s;
+    }
+
+    .toggle { background: #3a6ff7; color: white; }
+    .onbtn { background: #2ecc71; color: white; }
+    .offbtn { background: #e74c3c; color: white; }
+
+    button:hover { transform: translateY(-3px); }
+
+    /* AI AREA */
+    .ai-box {
+        background: #111;
+        padding: 20px;
+        border-radius: 15px;
+        margin-top: 20px;
+    }
+
+    .ai-input {
+        width: 100%;
+        padding: 12px;
+        border-radius: 10px;
+        border: none;
+        outline: none;
+        margin-bottom: 12px;
+        font-size: 15px;
+    }
+
+    .ai-btn {
+        width: 100%;
+        background: #9b59b6;
+        padding: 13px;
+        border-radius: 10px;
+        font-size: 16px;
+        color: white;
+        border: none;
+        cursor: pointer;
+        margin-bottom: 10px;
+    }
+
+    .ai-btn:hover { opacity: 0.85; }
+
+    .voice-btn {
+        width: 100%;
+        background: #3498db;
+        padding: 13px;
+        border-radius: 10px;
+        font-size: 16px;
+        color: white;
+        border: none;
+        cursor: pointer;
+        margin-top: 10px;
+    }
+
+    #response {
+        margin-top: 10px;
+        font-size: 14px;
+        opacity: 0.8;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="card">
+    <h1>Smart Light</h1>
+    <p class="subtitle">AI-powered smart home light control</p>
+
+    <div class="bulb-container">
+        <div id="bulb" class="bulb"></div>
+        <div id="state" class="state">OFF</div>
+
+        <div class="btn-row">
+            <button class="toggle" onclick="toggleLight()">Toggle</button>
+            <button class="onbtn" onclick="turnOn()">On</button>
+            <button class="offbtn" onclick="turnOff()">Off</button>
+        </div>
+    </div>
+
+    <div class="ai-box">
+        <input id="aiText" class="ai-input" placeholder="Example: turn on light">
+
+        <button class="ai-btn" onclick="runAI()">Run AI Command</button>
+        <button class="voice-btn" onclick="voiceCommand()">🎤 Voice Command</button>
+
+        <div id="response"></div>
+    </div>
+</div>
+
+<script>
+    async function updateState() {
+        let res = await fetch("/status");
+        let data = await res.json();
+
+        let bulb = document.getElementById("bulb");
+        let state = document.getElementById("state");
+
+        if (data.power === "on") {
+            bulb.classList.add("on");
+            state.textContent = "ON";
+        } else {
+            bulb.classList.remove("on");
+            state.textContent = "OFF";
+        }
+    }
+
+    async function toggleLight() {
+        await fetch("/toggle", { method: "POST" });
+        updateState();
+    }
+
+    async function turnOn() {
+        await fetch("/set", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ power: "on" })
+        });
+        updateState();
+    }
+
+    async function turnOff() {
+        await fetch("/set", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ power: "off" })
+        });
+        updateState();
+    }
+
+    async function runAI() {
+        let cmd = document.getElementById("aiText").value;
+
+        let res = await fetch("/ai", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ command: cmd })
+        });
+
+        let data = await res.json();
+        document.getElementById("response").innerText = data.message;
+
+        updateState();
+    }
+
+    // 🎤 VOICE AI CONTROL
+    function voiceCommand() {
+        const recognition = new webkitSpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.start();
+
+        recognition.onresult = async function(event) {
+            let text = event.results[0][0].transcript;
+            document.getElementById("aiText").value = text;
+
+            runAI();
+        };
+    }
+
+    updateState();
+</script>
+
+</body>
+</html>
